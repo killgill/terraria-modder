@@ -487,7 +487,9 @@ namespace StorageHub.UI.Tabs
             {
                 bool meetsGameTier = _config.Tier >= nextTier.RequiredGameTier;
                 bool hasEnough = _chestItemCount >= nextTier.RequiredCount;
-                bool canUnlock = meetsGameTier && hasEnough;
+                // In multiplayer, block repeat clicks (and double payment) while the server answers.
+                bool upgradePending = PaintingChestManager.UpgradePending;
+                bool canUnlock = meetsGameTier && hasEnough && !upgradePending;
 
                 int btnWidth = 80;
                 int btnHeight = 22;
@@ -524,7 +526,7 @@ namespace StorageHub.UI.Tabs
                     // Button
                     UIRenderer.DrawRect(btnX, y + 4, btnWidth, btnHeight,
                         canUnlock ? (hover ? UIColors.ButtonHover : UIColors.Button) : UIColors.SectionBg);
-                    UIRenderer.DrawText("Unlock", btnX + 18, y + 8,
+                    UIRenderer.DrawText(upgradePending ? "..." : "Unlock", btnX + 18, y + 8,
                         canUnlock ? UIColors.Text : UIColors.TextHint);
                 }
 
@@ -533,11 +535,21 @@ namespace StorageHub.UI.Tabs
                     var chestItemIds = PaintingChestProgression.GetChestItemIds();
                     if (ConsumeCost(chestItemIds, nextTier.RequiredCount))
                     {
-                        _config.PaintingChestLevel = nextTier.TargetLevel;
-                        _config.Save();
-                        int newCapacity = PaintingChestProgression.GetCapacity(nextTier.TargetLevel);
-                        PaintingChestManager.ResizeAllPaintingChests(newCapacity);
-                        _log.Info($"Painting chest upgraded to level {nextTier.TargetLevel} ({newCapacity} slots)");
+                        if (PaintingChestManager.ShouldUpgradeOnServer)
+                        {
+                            // Multiplayer: the server owns the chests and the level. It resizes its
+                            // chests and broadcasts the new level, which updates this client.
+                            PaintingChestManager.RequestServerUpgrade(nextTier.TargetLevel);
+                            _log.Info($"Painting chest upgrade to level {nextTier.TargetLevel} requested from server");
+                        }
+                        else
+                        {
+                            _config.PaintingChestLevel = nextTier.TargetLevel;
+                            _config.Save();
+                            int newCapacity = PaintingChestProgression.GetCapacity(nextTier.TargetLevel);
+                            PaintingChestManager.ResizeAllPaintingChests(newCapacity);
+                            _log.Info($"Painting chest upgraded to level {nextTier.TargetLevel} ({newCapacity} slots)");
+                        }
                         _needsRefresh = true;
                         OnStorageModified?.Invoke();
                     }

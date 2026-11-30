@@ -109,6 +109,10 @@ namespace StorageHub
             _paintingChestEnabled = _modConfig != null ? _modConfig.PaintingChest : true;
             if (_paintingChestEnabled)
             {
+                // Server-authoritative capacity level (handles chest_level / chest_upgrade
+                // storage requests on whichever process is the server).
+                PaintingChestServer.Initialize(_log, _modFolder);
+
                 if (!isDedServMode)
                 {
                     // Client: full initialization (item registration, UI, patches, texture extension)
@@ -255,6 +259,9 @@ namespace StorageHub
         {
             if (!_enabled) return;
 
+            // Server: reload the Mysterious Chest level for the new world on the next request.
+            if (_paintingChestEnabled) PaintingChestServer.Reset();
+
             try
             {
                 string worldName = GetWorldName();
@@ -344,6 +351,8 @@ namespace StorageHub
         public void OnWorldUnload()
         {
             if (!_enabled) return;
+
+            if (_paintingChestEnabled) PaintingChestServer.Reset();
 
             try
             {
@@ -510,12 +519,26 @@ namespace StorageHub
 
         private void HandleServerStorageRequest(int callerSlot, string operation, string payload)
         {
+            // Mysterious Chest level query is read-only and sent automatically on join,
+            // so it is answered before the permission check (no "denied" spam for guests).
+            if (operation == PaintingChestServer.OP_QUERY)
+            {
+                if (_paintingChestEnabled) PaintingChestServer.HandleQuery(callerSlot);
+                return;
+            }
+
             if (!(_modConfig?.TrustAllPlayers ?? true)
                 && !TerrariaModder.Core.Permissions.PermissionService.IsAdmin(callerSlot)
                 && !TerrariaModder.Core.Permissions.PermissionService.HasModAccess(callerSlot, "storage-hub"))
             {
                 _log.Debug($"[StorageHub] Storage request denied for slot {callerSlot}: not admin or granted");
                 TerrariaModder.Core.Net.NetSync.SendStorageResponseTo(callerSlot, false, operation, "Denied: requires Admin or StorageHub grant");
+                return;
+            }
+
+            if (operation == PaintingChestServer.OP_UPGRADE)
+            {
+                if (_paintingChestEnabled) PaintingChestServer.HandleUpgrade(callerSlot, payload);
                 return;
             }
 

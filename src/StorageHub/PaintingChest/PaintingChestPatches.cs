@@ -27,7 +27,9 @@ namespace StorageHub.PaintingChest
     /// 1. AfterPlacement_Hook postfix → resize chest + set name
     /// 2. GetItemDrop_Chests prefix → return our custom item on break (both assemblies)
     /// 3. CheckChest prefix → handle client-side destruction in H&P (Terraria.exe only)
-    /// 4. TileInteractionsUse prefix → CoinSlot resize for large capacity
+    /// 4. TileInteractionsUse prefix → grow chest to current capacity + CoinSlot resize
+    ///
+    /// The capacity level itself is server-authoritative in multiplayer — see PaintingChestServer.
     /// </summary>
     internal static class PaintingChestPatches
     {
@@ -145,6 +147,14 @@ namespace StorageHub.PaintingChest
 
         private static void OnServerCommandResponse(string type, string result)
         {
+            // Server-authoritative Mysterious Chest level (reply to a query, or broadcast after an upgrade)
+            if (type == PaintingChestServer.LEVEL_BROADCAST)
+            {
+                if (int.TryParse(result, out int level))
+                    PaintingChestManager.OnServerLevel(level);
+                return;
+            }
+
             // Handle both old "paintingchest_created" (legacy) and new "paintingchest_configured"
             if (type != "paintingchest_created" && type != "paintingchest_configured") return;
 
@@ -316,6 +326,9 @@ namespace StorageHub.PaintingChest
                                             }
                                         }
                                         catch (Exception syncEx) { _log?.Warn($"[Chest] Name sync failed: {syncEx.Message}"); }
+
+                                        // Ask the server to resize its copy of the new chest to the world's level.
+                                        PaintingChestManager.RequestServerLevel();
                                         return;
                                     }
                                 }
@@ -487,7 +500,14 @@ namespace StorageHub.PaintingChest
                 {
                     var chest = Main.chest[chestIdx];
                     if (chest != null)
+                    {
+                        // A chest synced from the server after the level was applied arrives at
+                        // the vanilla size — grow it before vanilla opens it.
+                        int capacity = PaintingChestManager.GetCurrentCapacity();
+                        if (chest.maxItems < capacity)
+                            chest.Resize(capacity);
                         EnsureCoinSlotCapacity(chest.maxItems);
+                    }
                 }
             }
             catch { }
