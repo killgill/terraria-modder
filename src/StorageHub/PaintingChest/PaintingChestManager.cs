@@ -132,7 +132,11 @@ namespace StorageHub.PaintingChest
                 _pendingServerLevel = -1;
                 _serverLevelKnown = true;
                 _upgradeRequestedAt = DateTime.MinValue;
-                if (_config.PaintingChestLevel != pending)
+                // A server reporting the multiplayer limit must not erase a higher level saved
+                // locally (Host & Play shares this file with singleplayer).
+                bool keepHigherLocal = pending == PaintingChestProgression.MaxMultiplayerLevel
+                    && _config.PaintingChestLevel > pending;
+                if (_config.PaintingChestLevel != pending && !keepHigherLocal)
                 {
                     _log?.Info($"[Chest] Server Mysterious Chest level: {pending} (local was {_config.PaintingChestLevel})");
                     _config.PaintingChestLevel = pending;
@@ -289,10 +293,21 @@ namespace StorageHub.PaintingChest
             _config = null;
         }
 
+        /// <summary>The level in force: the saved level, limited while in multiplayer.</summary>
+        public static int EffectiveLevel
+        {
+            get
+            {
+                int level = _config?.PaintingChestLevel ?? 0;
+                return IsMultiplayerClient
+                    ? Math.Min(level, PaintingChestProgression.MaxMultiplayerLevel)
+                    : level;
+            }
+        }
+
         public static int GetCurrentCapacity()
         {
-            int level = _config?.PaintingChestLevel ?? 0;
-            return PaintingChestProgression.GetCapacity(level);
+            return PaintingChestProgression.GetCapacity(EffectiveLevel);
         }
 
         private static void Draw()

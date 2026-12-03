@@ -25,7 +25,7 @@ Relays extend coverage to other bases. Special unlocks add remote water, honey, 
 
 ## Mysterious Chest
 
-The Merchant sells a special chest whose capacity can be upgraded from 40 to 80, 200, 1,000, and 5,000 slots. Capacity and contents persist across rename, save/reload, placement, pickup, and replacement. Large capacities use extended storage rather than Terraria's fixed chest array.
+The Merchant sells a special chest whose capacity can be upgraded from 40 to 80, 200, 1,000, and 5,000 slots. Capacity and contents persist across rename, save/reload, placement, pickup, and replacement. Large capacities use extended storage rather than Terraria's fixed chest array. In multiplayer the limit is 200 slots, because Terraria's chest sync message cannot address slots past 256.
 
 ## Controls
 

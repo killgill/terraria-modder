@@ -473,7 +473,7 @@ namespace StorageHub.UI.Tabs
             y += SectionHeight + 5;
 
             // Current capacity
-            int currentLevel = _config.PaintingChestLevel;
+            int currentLevel = PaintingChestManager.EffectiveLevel;
             int capacity = PaintingChestProgression.GetCapacity(currentLevel);
             if (IsVisible(y, LineHeight))
             {
@@ -483,6 +483,9 @@ namespace StorageHub.UI.Tabs
 
             // Next tier upgrade
             var nextTier = PaintingChestProgression.GetNextTier(currentLevel);
+            bool multiplayerCapped = nextTier != null && PaintingChestManager.ShouldUpgradeOnServer
+                && nextTier.TargetLevel > PaintingChestProgression.MaxMultiplayerLevel;
+            if (multiplayerCapped) nextTier = null;
             if (nextTier != null)
             {
                 bool meetsGameTier = _config.Tier >= nextTier.RequiredGameTier;
@@ -562,7 +565,8 @@ namespace StorageHub.UI.Tabs
             {
                 if (IsVisible(y, LineHeight))
                 {
-                    UIRenderer.DrawText("Maximum capacity reached", x + 10, y, UIColors.Success);
+                    UIRenderer.DrawText(multiplayerCapped ? "Maximum multiplayer capacity reached" : "Maximum capacity reached",
+                        x + 10, y, UIColors.Success);
                 }
                 y += LineHeight;
             }

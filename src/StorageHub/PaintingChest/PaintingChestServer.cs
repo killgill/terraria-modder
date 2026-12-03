@@ -29,7 +29,7 @@ namespace StorageHub.PaintingChest
         public const string OP_UPGRADE = "chest_upgrade";
         public const string LEVEL_BROADCAST = "storagehub_chestlevel";
 
-        private const int MaxLevel = 4;
+        private const int MaxLevel = PaintingChestProgression.MaxMultiplayerLevel;
 
         private static readonly object _lock = new object();
         private static ILogger _log;
@@ -92,9 +92,17 @@ namespace StorageHub.PaintingChest
                     return;
                 }
 
+                if (target > MaxLevel)
+                {
+                    NetSync.SendStorageResponseTo(callerSlot, false, OP_UPGRADE,
+                        $"Mysterious Chest is limited to {PaintingChestProgression.GetCapacity(MaxLevel)} slots in multiplayer");
+                    NetSync.SendServerCommandResponseTo(callerSlot, LEVEL_BROADCAST, _level.ToString());
+                    return;
+                }
+
                 // Only accept the next level. A request for a level the server already has
                 // (another player upgraded first) just resyncs the caller.
-                if (target == _level + 1 && target <= MaxLevel)
+                if (target == _level + 1)
                 {
                     _level = target;
                     SaveLevel();
@@ -233,6 +241,7 @@ namespace StorageHub.PaintingChest
             if (chests == null || tiles == null) return;
 
             int resized = 0;
+            int multiplayerLimit = PaintingChestProgression.GetCapacity(MaxLevel);
             for (int i = 0; i < chests.Length; i++)
             {
                 object chest = chests.GetValue(i);
@@ -244,6 +253,9 @@ namespace StorageHub.PaintingChest
                     if (!IsOurChestTile(tiles, x, y)) continue;
 
                     int maxItems = Convert.ToInt32(GetMember(chest, "maxItems"));
+                    if (maxItems > multiplayerLimit)
+                        _log?.Warn($"[PaintingChestServer] Chest {i} has {maxItems} slots, above the multiplayer limit of {multiplayerLimit}; slots past 256 will not sync");
+
                     // Levels only go up, so never shrink here (protects stored items).
                     if (maxItems >= capacity) continue;
 

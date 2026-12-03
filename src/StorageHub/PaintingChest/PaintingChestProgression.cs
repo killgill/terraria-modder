@@ -26,6 +26,12 @@ namespace StorageHub.PaintingChest
             new CapacityTier { TargetLevel = 4, RequiredCount = 50, Capacity = 5000, RequiredGameTier = 3 },
         };
 
+        /// <summary>
+        /// Highest level allowed in multiplayer (200 slots). Vanilla packet 32 (SyncChestItem)
+        /// sends the slot index as a single byte, so slots past 255 can't be synced.
+        /// </summary>
+        public const int MaxMultiplayerLevel = 2;
+
         public static int GetCapacity(int level)
         {
             switch (level)
